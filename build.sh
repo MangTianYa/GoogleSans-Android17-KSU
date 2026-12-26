@@ -4,7 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOD_DIR="$ROOT_DIR/module"
 CACHE_DIR="$ROOT_DIR/build_cache"
-OUT_ZIP="${1:-$ROOT_DIR/GoogleSans-Flex-Android17-KSU.zip}"
+RAW_OUT_ZIP="${1:-$ROOT_DIR/GoogleSans-Flex-Android17-KSU.zip}"
+mkdir -p "$(dirname "$RAW_OUT_ZIP")"
+OUT_ZIP="$(cd "$(dirname "$RAW_OUT_ZIP")" && pwd)/$(basename "$RAW_OUT_ZIP")"
 
 GSF_URL="https://github.com/googlefonts/googlesans-flex/releases/download/v6.000/GoogleSansFlex-v6.000.Android.zip"
 GS_URL="https://github.com/googlefonts/googlesans/releases/download/v14.000/GoogleSans-v14.000.zip"
