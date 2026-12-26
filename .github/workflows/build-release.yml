@@ -1,0 +1,84 @@
+name: Build and Release KernelSU Module
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish GitHub Release (uses version from module.prop if not a tag push)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install fonttools
+        run: python -m pip install --upgrade pip fonttools
+
+      - name: Run script and XML patcher tests
+        run: python3 scripts/test_xml_patcher.py
+
+      - name: Build KernelSU module ZIP
+        run: |
+          chmod +x build.sh
+          ./build.sh GoogleSans-Flex-Android17-KSU.zip
+          python3 scripts/test_xml_patcher.py --zip GoogleSans-Flex-Android17-KSU.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GoogleSans-Flex-Android17-KSU
+          path: |
+            GoogleSans-Flex-Android17-KSU.zip
+            SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="$(grep -E '^version=' module/module.prop | cut -d= -f2)"
+          fi
+          python3 - << 'PY'
+          sha = open("SHA256SUMS.txt").read().split()[0]
+          notes = f"""## Google Sans Flex for Android 17 (KernelSU Module)
+
+          - **主字体**：Google Sans Flex v6.000（Android 版 6 轴可变字体，内部重命名为 `Roboto` 以兼容 Firefox/Gecko）
+          - **西里尔 / 希腊文回退**：Google Sans v14.000（`DroidSans.ttf`）
+          - **兜底安全网**：Roboto v3.016（`RobotoStatic-Regular.ttf`，内部重命名为 `RobotoFB`）
+          - **动态适配**：安装阶段修补本机 `font_fallback.xml` / `fonts.xml` 与 OEM 配置，并内置 `post-mount.sh` OverlayFS / Magic Mount 自动回退。
+
+          ### 校验信息
+          - `GoogleSans-Flex-Android17-KSU.zip` SHA-256: `{sha}`
+          """
+          # Dedent markdown lines
+          lines = [line[10:] if line.startswith("          ") else line for line in notes.splitlines()]
+          open("release_notes.md", "w").write("\n".join(lines).strip() + "\n")
+          PY
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" GoogleSans-Flex-Android17-KSU.zip SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --title "Google Sans Flex Android 17 ($TAG)" --notes-file release_notes.md
+          else
+            gh release create "$TAG" GoogleSans-Flex-Android17-KSU.zip SHA256SUMS.txt \
+              --title "Google Sans Flex Android 17 ($TAG)" \
+              --notes-file release_notes.md
+          fi

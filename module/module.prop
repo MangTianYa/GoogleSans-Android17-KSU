@@ -1,0 +1,6 @@
+id=google_sans_a17
+name=Google Sans (Android 17)
+version=v1.0.1
+versionCode=101
+author=Antigravity
+description=Systemlessly replaces Android 17 system fonts with official Google Sans Flex v6.000 (Gecko/Firefox-patched) + Google Sans v14.000 Cyrillic/Greek fallback + Roboto v3.016 safety net. Dynamically patches device font_fallback.xml & OEM configs for KernelSU.
